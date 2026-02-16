@@ -1,4 +1,4 @@
-import { useRef, useEffect, useCallback } from 'react'
+import { useRef, useEffect, useLayoutEffect, useCallback } from 'react'
 
 export interface NeuralConfig {
   connectionDistance?: number
@@ -34,8 +34,8 @@ function createNodes(count: number, width: number, height: number): Node[] {
       id: i,
       x: Math.random() * width,
       y: Math.random() * height,
-      vx: (Math.random() - 0.5) * 0.8,
-      vy: (Math.random() - 0.5) * 0.8,
+      vx: (Math.random() - 0.5) * 1.5,
+      vy: (Math.random() - 0.5) * 1.5,
       radius: 2 + Math.random() * 2,
     })
   }
@@ -75,7 +75,7 @@ export function NeuralNetwork({
     nodesRef.current = createNodes(n, w, h)
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     handleResize()
     window.addEventListener('resize', handleResize)
     return () => window.removeEventListener('resize', handleResize)
@@ -131,32 +131,27 @@ export function NeuralNetwork({
         ctx.stroke()
       }
 
-      // Mouse repulsion only (no center attraction, so the net doesn't collapse)
-      const mouseInfluence = 120
-      const repelStrength = 80
+      // Antigravity-style motion: constant speed, perfect bounces, mouse repulsion (no damping, no Brownian)
+      const mouseInfluence = 200
+      const mouseStrength = 0.5
 
-      for (let i = 0; i < nodes.length; i++) {
-        const n = nodes[i]
-        const dxMouse = n.x - mouse.x
-        const dyMouse = n.y - mouse.y
-        const distMouse = Math.hypot(dxMouse, dyMouse) || 0.1
-        if (distMouse < mouseInfluence) {
-          const f = (repelStrength * (1 - distMouse / mouseInfluence)) / distMouse
-          n.vx += (dxMouse / distMouse) * f * 0.05
-          n.vy += (dyMouse / distMouse) * f * 0.05
-        }
-      }
-
-      // Update positions
       for (const n of nodes) {
         n.x += n.vx * spd
         n.y += n.vy * spd
-        n.vx *= 0.98
-        n.vy *= 0.98
-        if (n.x < 0 || n.x > w) n.vx *= -0.5
-        if (n.y < 0 || n.y > h) n.vy *= -0.5
+
+        if (n.x < 0 || n.x > w) n.vx *= -1
+        if (n.y < 0 || n.y > h) n.vy *= -1
         n.x = Math.max(0, Math.min(w, n.x))
         n.y = Math.max(0, Math.min(h, n.y))
+
+        const dx = mouse.x - n.x
+        const dy = mouse.y - n.y
+        const dist = Math.hypot(dx, dy) || 0.1
+        if (dist < mouseInfluence) {
+          const force = ((mouseInfluence - dist) / mouseInfluence) * mouseStrength
+          n.vx -= (dx / dist) * force
+          n.vy -= (dy / dist) * force
+        }
       }
 
       // Draw nodes (glow + fill)
