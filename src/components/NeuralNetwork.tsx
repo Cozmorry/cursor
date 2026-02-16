@@ -53,19 +53,24 @@ export function NeuralNetwork({
   const configRef = useRef({ connectionDistance, speed, nodeCount })
   configRef.current = { connectionDistance, speed, nodeCount }
 
+  const sizeRef = useRef({ w: 0, h: 0 })
+
   const handleResize = useCallback(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     const dpr = window.devicePixelRatio ?? 1
     const rect = canvas.getBoundingClientRect()
-    const w = Math.floor(rect.width)
-    const h = Math.floor(rect.height)
+    const w = Math.floor(rect.width) || 1
+    const h = Math.floor(rect.height) || 1
+    if (sizeRef.current.w === w && sizeRef.current.h === h) return
+    sizeRef.current = { w, h }
     canvas.width = w * dpr
     canvas.height = h * dpr
     const ctx = canvas.getContext('2d')
-    if (ctx) ctx.scale(dpr, dpr)
-    canvas.style.width = `${w}px`
-    canvas.style.height = `${h}px`
+    if (ctx) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.scale(dpr, dpr)
+    }
     const { nodeCount: n } = configRef.current
     nodesRef.current = createNodes(n, w, h)
   }, [])
@@ -126,10 +131,9 @@ export function NeuralNetwork({
         ctx.stroke()
       }
 
-      // Mouse repulsion and soft attraction between nodes
+      // Mouse repulsion only (no center attraction, so the net doesn't collapse)
       const mouseInfluence = 120
       const repelStrength = 80
-      const attractStrength = 0.002
 
       for (let i = 0; i < nodes.length; i++) {
         const n = nodes[i]
@@ -141,9 +145,6 @@ export function NeuralNetwork({
           n.vx += (dxMouse / distMouse) * f * 0.05
           n.vy += (dyMouse / distMouse) * f * 0.05
         }
-        // Light attraction toward center
-        n.vx += (w / 2 - n.x) * attractStrength
-        n.vy += (h / 2 - n.y) * attractStrength
       }
 
       // Update positions
